@@ -4,9 +4,7 @@
 > Last updated: 2026-03-27
 
 ## What We're Building
-FamilyFlow is a shared family calendar web app for multiple families (multi-tenant).
-Families log in with Google accounts, create and filter events by category and time window,
-sync with Google Calendar, and manage household load distribution.
+FamilyFlow is a shared family calendar web app for multiple families (multi-tenant). Families log in with Google accounts, create and filter events by category and time window, sync with Google Calendar, and manage household load distribution.
 
 ## Tech Stack
 | Layer | Technology |
@@ -17,6 +15,40 @@ sync with Google Calendar, and manage household load distribution.
 | Hosting | Vercel |
 | UI Refinement | Google Stitch via MCP (post-build only) |
 | Notifications | Web Push API (browser), native push in mobile phase |
+
+## Deployment State
+| Service | Status | Detail |
+|---|---|---|
+| GitHub | ✅ Live | repo: `familyflow` (private) |
+| Supabase | ✅ Live | Region: ap-southeast-2 |
+| Google Cloud | ✅ Live | OAuth + Calendar API enabled |
+| Vercel | ✅ Live | https://family-flow-rho.vercel.app |
+
+## Environment Variables
+Already added to Vercel project settings. For local dev create `.env.local` (never commit):
+```
+NEXT_PUBLIC_SUPABASE_URL=           # Supabase Project URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY=      # Supabase anon public key
+SUPABASE_SERVICE_ROLE_KEY=          # Supabase service role key (server-side only)
+GOOGLE_CALENDAR_CLIENT_ID=          # Google OAuth Client ID
+GOOGLE_CALENDAR_CLIENT_SECRET=      # Google OAuth Client Secret
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=       # Generate: npx web-push generate-vapid-keys
+VAPID_PRIVATE_KEY=                  # Generated with above command
+```
+
+## Google Cloud Console Setup (Complete)
+- Project name: `FamilyFlow`
+- APIs enabled: Google Calendar API, Google People API
+- OAuth consent screen: External, scopes include userinfo.email, userinfo.profile, calendar.readonly
+- Authorised JavaScript Origins: https://family-flow-rho.vercel.app
+- Authorised redirect URIs:
+  - https://your-project-ref.supabase.co/auth/v1/callback
+  - https://family-flow-rho.vercel.app/auth/callback
+
+## Supabase Setup (Complete)
+- Google OAuth provider enabled in Authentication → Sign In Methods
+- Google Client ID and Secret added to Supabase Auth settings
+- RLS to be enabled on all tables via migration files
 
 ## Folder Structure
 ```
@@ -43,18 +75,6 @@ familyflow/
 ├── .env.local                # Never commit
 ├── CLAUDE.md
 └── package.json
-```
-
-## Environment Variables
-Store in Vercel project settings AND local .env.local (never commit):
-```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=        # Server-side only
-GOOGLE_CALENDAR_CLIENT_ID=
-GOOGLE_CALENDAR_CLIENT_SECRET=
-NEXT_PUBLIC_VAPID_PUBLIC_KEY=     # Web Push
-VAPID_PRIVATE_KEY=                # Web Push server-side
 ```
 
 ## Database Schema
@@ -136,7 +156,7 @@ VAPID_PRIVATE_KEY=                # Web Push server-side
 - **Admin** — can create/edit/delete all events, manage members, toggle event_permissions
 - **Member (admin_only mode)** — view events and comments, add comments only
 - **Member (all_members mode)** — create/edit/delete own events, view all, add comments
-- RLS enforces permissions at the database level — frontend role checks are UI only
+- RLS enforces permissions at database level — frontend role checks are UI only
 
 ## Key Components to Build (in order)
 1. `AuthGate` — session check, redirect to login
@@ -173,22 +193,22 @@ VAPID_PRIVATE_KEY=                # Web Push server-side
 Recurring events: expand RRULE occurrences client-side using the `rrule` npm package.
 
 ## Google Calendar Sync
-- Uses Google Calendar API (separate OAuth scope from login)
-- Read-only import — we pull events in, we do not write back to Google Calendar
+- Read-only import — pull events in, do not write back to Google Calendar
 - Sync is per family member (each member connects their own Google Calendar)
-- Synced events are stored in the `events` table with `gcal_event_id` populated
-- Re-sync checks `gcal_event_id` to avoid duplicates
+- Synced events stored in events table with gcal_event_id populated
+- Re-sync checks gcal_event_id to avoid duplicates
 - Sync triggered manually by user or on login
 
 ## Push Notifications
 - Web Push API via service worker (`public/sw.js`)
-- VAPID keys generated once and stored in env vars
+- VAPID keys generated once via `npx web-push generate-vapid-keys` and stored in env vars
 - Notify assigned family member when an event is created/updated and assigned to them
-- Notify all members 1 hour before an event starts (server-side cron via Supabase Edge Functions)
+- Notify all members 1 hour before an event starts (Supabase Edge Function cron)
 
 ## Deployment
-- `vercel deploy` → staging
+- `vercel deploy` → staging preview
 - `vercel --prod` → production
+- Production URL: https://family-flow-rho.vercel.app
 - Vercel auto-deploys on push to `main`
 - Preview deployments on all feature branches
 
@@ -202,17 +222,25 @@ Recurring events: expand RRULE occurrences client-side using the `rrule` npm pac
 - TypeScript throughout — no plain JS files
 - All Supabase queries via `src/lib/supabase.ts`
 - shadcn components only — no raw HTML form elements
-- Mobile-first CSS — design for 375px, scale up
+- Mobile-first CSS — design for 375px width, scale up
 - No inline styles — Tailwind classes only
 - All dates stored and compared in UTC, displayed in user's local timezone
 
-## Manual Setup Checklist (One-time — not Claude Code's job)
-- [ ] Create Supabase project at supabase.com
-- [ ] Enable Google OAuth provider in Supabase Auth dashboard
-- [ ] Add Google Client ID + Secret from Google Cloud Console
-- [ ] Enable Google Calendar API in Google Cloud Console
-- [ ] Generate VAPID keys: `npx web-push generate-vapid-keys`
-- [ ] Create Vercel project linked to GitHub repo
-- [ ] Add all env vars to Vercel project settings
-- [ ] Run `supabase init` and `supabase link` in project root
-- [ ] Run `supabase db push` to apply initial migrations
+## Manual Setup Checklist (Complete — do not repeat)
+- [x] Create Supabase project at supabase.com (region: ap-southeast-2)
+- [x] Enable Google OAuth provider in Supabase Auth → Sign In Methods
+- [x] Add Google Client ID + Secret to Supabase Auth settings
+- [x] Enable Google Calendar API and Google People API in Google Cloud Console
+- [x] Configure OAuth consent screen with correct scopes
+- [x] Add Vercel URL to Authorised JavaScript Origins in Google Cloud Console
+- [x] Add Vercel and Supabase callback URLs to Authorised Redirect URIs
+- [x] Create Vercel project linked to GitHub repo
+- [x] Add all env vars to Vercel project settings
+- [ ] Run `supabase init` and `supabase link` in project root (Claude Code does this first session)
+- [ ] Generate VAPID keys: `npx web-push generate-vapid-keys` (Claude Code does this first session)
+- [ ] Run `supabase db push` to apply initial migrations (Claude Code does this first session)
+
+## Open Decisions
+- Equalisation logic (how household load is measured and displayed) — TBD
+- Google Calendar sync direction (currently read-only — write-back TBD)
+- Mobile app (React Native) — Phase 2, not in scope yet
